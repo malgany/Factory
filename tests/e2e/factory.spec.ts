@@ -2580,7 +2580,7 @@ test('conclui os três primeiros contratos e restaura o progresso v4', async ({ 
   await openApp(page);
   await openPlayMenu(page);
   const campaignContracts = await page.evaluate(async () => {
-    const response = await fetch('/data/contracts.json');
+    const response = await fetch('data/contracts.json');
     const catalog = (await response.json()) as {
       contracts: Array<{
         id: string;
