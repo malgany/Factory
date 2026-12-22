@@ -2,6 +2,7 @@ import type {
   CampaignWorldDefinition,
   ContractDefinition,
   ContractId,
+  ContractRecord,
   GameMode,
   GameSnapshot,
   MachineState,
@@ -21,6 +22,7 @@ export interface AppEvents {
   'game:completion-recorded': {
     contractId: ContractId;
     snapshot: GameSnapshot;
+    previousRecord?: ContractRecord;
   };
   'game:sandbox-changed': MachineState[];
   'game:campaign-changed': {

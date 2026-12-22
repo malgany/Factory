@@ -8,6 +8,7 @@ import type {
   ContractDefinition,
   ContractId,
   CampaignLayoutSave,
+  ContractRecord,
   ConveyorSpeed,
   MachineState,
   ProgressSave,
@@ -25,6 +26,7 @@ export function createDefaultProgress(
     version: PROGRESS_VERSION,
     unlockedContracts: firstContract ? [firstContract] : [],
     completedContracts: {},
+    records: {},
     settings: {
       muted: false,
       volume: 0.65,
@@ -82,6 +84,12 @@ export function reconcileProgress(
     }
   }
 
+  const records: ProgressSave['records'] = {};
+  for (const contract of ordered) {
+    const record = progress.records[contract.id];
+    if (record?.revision === contract.revision) records[contract.id] = { ...record };
+  }
+
   // A newly registered immediate successor becomes available if the preceding
   // slot has already been completed. Missing slots never get skipped.
   let changed = true;
@@ -102,6 +110,7 @@ export function reconcileProgress(
     version: PROGRESS_VERSION,
     unlockedContracts: ordered.filter(({ id }) => unlocked.has(id)).map(({ id }) => id),
     completedContracts,
+    records,
     campaignLayouts: reconcileCampaignLayouts(progress.campaignLayouts, ordered),
   };
 }
@@ -111,6 +120,7 @@ export function completeContract(
   contractId: ContractId,
   contractRevision: number,
   contracts: readonly ContractDefinition[] = CONTRACTS,
+  run?: Pick<ContractRecord, 'stars' | 'spent'>,
 ): ProgressSave {
   const contract = contracts.find(({ id }) => id === contractId);
   if (!contract || contract.revision !== contractRevision) {
@@ -119,6 +129,14 @@ export function completeContract(
 
   const next = structuredClone(progress);
   next.completedContracts[contractId] = contractRevision;
+  if (run) {
+    const previous = getContractRecord(progress, contract);
+    next.records[contractId] = {
+      revision: contractRevision,
+      stars: Math.max(run.stars, previous?.stars ?? 0),
+      spent: Math.min(run.spent, previous?.spent ?? Number.POSITIVE_INFINITY),
+    };
+  }
 
   const nextContract = getNextContractId(contractId, contracts);
   if (nextContract && !next.unlockedContracts.includes(nextContract)) {
@@ -134,7 +152,16 @@ export function clearContractCompletion(
 ): ProgressSave {
   const next = structuredClone(progress);
   delete next.completedContracts[contractId];
+  delete next.records[contractId];
   return next;
+}
+
+export function getContractRecord(
+  progress: ProgressSave,
+  contract: Pick<ContractDefinition, 'id' | 'revision'>,
+): ContractRecord | undefined {
+  const record = progress.records[contract.id];
+  return record?.revision === contract.revision ? record : undefined;
 }
 
 export function isContractCompleted(
@@ -207,6 +234,7 @@ function migrateProgress(
     completedContracts: preservesCampaignProgress
       ? readCompletedContracts(candidate.completedContracts)
       : {},
+    records: preservesCampaignProgress ? readRecords(candidate.records) : {},
     settings: {
       muted: typeof settings.muted === 'boolean' ? settings.muted : defaults.settings.muted,
       volume: clampNumber(settings.volume, 0, 1, defaults.settings.volume),
@@ -231,6 +259,24 @@ function readCompletedContracts(value: unknown): ProgressSave['completedContract
     }
   }
   return completedContracts;
+}
+
+function readRecords(value: unknown): ProgressSave['records'] {
+  if (!isRecord(value)) return {};
+  const records: ProgressSave['records'] = {};
+  for (const [contractId, record] of Object.entries(value)) {
+    if (!isStableContractId(contractId) || !isRecord(record)) continue;
+    const { revision, stars, spent } = record;
+    if (!Number.isInteger(revision) || Number(revision) <= 0) continue;
+    if (!Number.isInteger(stars) || Number(stars) < 0) continue;
+    if (!Number.isFinite(spent) || Number(spent) < 0) continue;
+    records[contractId] = {
+      revision: Number(revision),
+      stars: Number(stars),
+      spent: Number(spent),
+    };
+  }
+  return records;
 }
 
 function readSandbox(value: unknown, fallback: SandboxSave): SandboxSave {

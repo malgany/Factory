@@ -130,7 +130,9 @@ const COLORS = {
   green: 0x35a26b,
   red: 0xd95050,
   hitbox: 0xff3158,
-  obstacle: 0xb9c0c2,
+  obstacle: 0xc6d0d8,
+  obstacleEdge: 0x3d5468,
+  led: 0xff9a5c,
   star: 0xffc247,
   starLight: 0xfff2a6,
   starDark: 0xc97819,
@@ -3836,11 +3838,14 @@ export class FactoryScene extends Phaser.Scene {
     const center = this.obstacleCenter(obstacle);
     const angle = obstacle.angle ?? 0;
     const polygon = rectangleCorners(center, width, height, angle);
+    graphics.fillStyle(COLORS.graphite, 0.24 * alpha);
+    drawPolygon(
+      graphics,
+      polygon.map(({ x, y }) => ({ x: x + 3, y: y + 5 })),
+    );
     graphics.fillStyle(valid ? COLORS.obstacle : COLORS.red, alpha);
     drawPolygon(graphics, polygon);
-    graphics.lineStyle(2, valid ? COLORS.graphiteSoft : COLORS.red, 0.38 * alpha);
-    linePolygon(graphics, polygon);
-    graphics.lineStyle(3, COLORS.graphiteSoft, 0.13 * alpha);
+    graphics.lineStyle(3, COLORS.obstacleEdge, 0.12 * alpha);
     const minimumOffset = -width / 2 - height / 2;
     const maximumOffset = width / 2 + height / 2;
     for (let offset = minimumOffset; offset <= maximumOffset; offset += 24) {
@@ -3851,6 +3856,10 @@ export class FactoryScene extends Phaser.Scene {
       const end = localToWorld(center, angle, offset + maximumY, maximumY);
       graphics.lineBetween(start.x, start.y, end.x, end.y);
     }
+    graphics.lineStyle(2.5, valid ? COLORS.obstacleEdge : COLORS.red, 0.85 * alpha);
+    linePolygon(graphics, polygon);
+    graphics.lineStyle(1.5, COLORS.white, 0.55 * alpha);
+    linePolygon(graphics, rectangleCorners(center, width - 7, height - 7, angle));
   }
 
   private drawMachine(
@@ -4035,23 +4044,23 @@ export class FactoryScene extends Phaser.Scene {
       );
     }
 
-    this.drawReceiverReadout(graphics, machine, center, alpha);
+    this.drawReceiverReadout(graphics, center, alpha);
   }
 
+  /** The readout ignores the receiver rotation so its numbers are always upright. */
   private drawReceiverReadout(
     graphics: Phaser.GameObjects.Graphics,
-    machine: MachineState,
     center: Point,
     alpha: number,
   ): void {
     const displayOffsetY = 0;
-    const displayCenter = localToWorld(center, machine.angle, 0, displayOffsetY);
+    const displayCenter = localToWorld(center, 0, 0, displayOffsetY);
     graphics.fillStyle(COLORS.receiverBezel, alpha * 0.96);
-    drawPolygon(graphics, roundedRectanglePoints(displayCenter, 58, 32, 6, machine.angle));
+    drawPolygon(graphics, roundedRectanglePoints(displayCenter, 58, 32, 6, 0));
     graphics.fillStyle(COLORS.machinePanel, alpha * 0.97);
-    drawPolygon(graphics, roundedRectanglePoints(displayCenter, 52, 26, 4, machine.angle));
+    drawPolygon(graphics, roundedRectanglePoints(displayCenter, 52, 26, 4, 0));
     graphics.lineStyle(1, COLORS.graphiteSoft, alpha * 0.8);
-    linePolygon(graphics, roundedRectanglePoints(displayCenter, 52, 26, 4, machine.angle));
+    linePolygon(graphics, roundedRectanglePoints(displayCenter, 52, 26, 4, 0));
 
     const delivered = Math.max(0, Math.floor(this.metrics.delivered));
     const goal = this.contract?.goal.deliveries;
@@ -4068,20 +4077,20 @@ export class FactoryScene extends Phaser.Scene {
       const character = characters[index]!;
       const width = widths[index]!;
       if (character === '/') {
-        const start = localToWorld(center, machine.angle, offsetX, displayOffsetY - 5 * scale);
+        const start = localToWorld(center, 0, offsetX, displayOffsetY + 5 * scale);
         const end = localToWorld(
           center,
-          machine.angle,
+          0,
           offsetX + width * scale,
-          displayOffsetY + 5 * scale,
+          displayOffsetY - 5 * scale,
         );
-        graphics.lineStyle(1.8 * scale, COLORS.red, alpha * 0.92);
+        graphics.lineStyle(1.8 * scale, COLORS.led, alpha * 0.92);
         graphics.lineBetween(start.x, start.y, end.x, end.y);
       } else {
         this.drawLedDigit(
           graphics,
           center,
-          machine.angle,
+          0,
           offsetX + (width * scale) / 2,
           displayOffsetY,
           character,
@@ -4129,9 +4138,9 @@ export class FactoryScene extends Phaser.Scene {
       const [startX, startY, endX, endY] = segmentPoints[segment]!;
       const start = localToWorld(center, angle, offsetX + startX * scale, offsetY + startY * scale);
       const end = localToWorld(center, angle, offsetX + endX * scale, offsetY + endY * scale);
-      graphics.lineStyle(3.6 * scale, COLORS.red, alpha * 0.18);
+      graphics.lineStyle(3.6 * scale, COLORS.led, alpha * 0.18);
       graphics.lineBetween(start.x, start.y, end.x, end.y);
-      graphics.lineStyle(1.8 * scale, COLORS.red, alpha * 0.98);
+      graphics.lineStyle(1.8 * scale, COLORS.led, alpha * 0.98);
       graphics.lineBetween(start.x, start.y, end.x, end.y);
     }
   }

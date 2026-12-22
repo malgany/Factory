@@ -211,3 +211,14 @@ test('7-1 Por cima ou por volta possui solução pelo salto', async ({ page }) =
     expectedSpend: 7_500,
   });
 });
+
+test('9-1 Corredores industriais possui solução com um trampolim', async ({ page }) => {
+  const layout = [spring('solution-1', 17, 7, -25)];
+  const result = await runSolution(page, 'industrial-corridors', layout, 40);
+  expectSolved(result, {
+    deliveries: 10,
+    maxLosses: 0,
+    budgetLimit: 7_500,
+    expectedSpend: 5_000,
+  });
+});

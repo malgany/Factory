@@ -131,10 +131,18 @@ export interface CampaignLayoutSave {
   updatedAt: string;
 }
 
+/** Best values reached on a contract revision; they may come from different runs. */
+export interface ContractRecord {
+  revision: number;
+  stars: number;
+  spent: number;
+}
+
 export interface ProgressSave {
   version: 5;
   unlockedContracts: ContractId[];
   completedContracts: Partial<Record<ContractId, number>>;
+  records: Partial<Record<ContractId, ContractRecord>>;
   settings: {
     muted: boolean;
     volume: number;

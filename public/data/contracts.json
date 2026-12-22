@@ -8,8 +8,8 @@
     },
     {
       "world": 2,
-      "backgroundColor": "#000000",
-      "gridColor": "#4f4f4f"
+      "backgroundColor": "#1f6f78",
+      "gridColor": "#ffffff"
     }
   ],
   "contracts": [
@@ -363,7 +363,7 @@
       "order": 5,
       "title": "5-1",
       "subtitle": "Crie um novo desafio.",
-      "description": "Monte o cenário e configure as ferramentas disponíveis.",
+      "description": "Tire as caixas do poço e leve-as até a entrada logo abaixo.",
       "grid": {
         "columns": 30,
         "rows": 18
@@ -943,17 +943,18 @@
       "id": "industrial-corridors",
       "world": 1,
       "stage": 9,
-      "revision": 36,
+      "revision": 37,
       "order": 9,
       "title": "9-1",
       "subtitle": "Atravesse os corredores.",
-      "description": "Escolha passagens altas e baixas para conduzir dois fluxos entre os bloqueios.",
+      "description": "Rebata as caixas de volta por cima da linha: a esteira do topo leva até a entrada.",
       "grid": {
         "columns": 30,
         "rows": 18
       },
       "availableMachines": [
-        "turbo-spring"
+        "tracked-conveyor",
+        "spring"
       ],
       "fixedMachines": [
         {
@@ -1117,8 +1118,8 @@
       "spawnIntervalSeconds": 1.5,
       "initialCamera": {
         "centerX": 639.74,
-        "centerY": 524.5,
-        "zoom": 1.1223
+        "centerY": 505,
+        "zoom": 1
       }
     },
     {
@@ -1256,7 +1257,7 @@
       "order": 11,
       "title": "1-2",
       "subtitle": "Crie um novo desafio.",
-      "description": "Monte o cenário e configure as ferramentas disponíveis.",
+      "description": "Guie a queda das caixas até a entrada, lá embaixo.",
       "grid": {
         "columns": 30,
         "rows": 18
@@ -1317,7 +1318,7 @@
       "spawnIntervalSeconds": 1.25,
       "initialCamera": {
         "centerX": 720,
-        "centerY": 432,
+        "centerY": 385,
         "zoom": 0.6356
       }
     }

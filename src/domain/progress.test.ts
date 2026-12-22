@@ -5,6 +5,7 @@ import {
   clearContractCompletion,
   completeContract,
   createDefaultProgress,
+  getContractRecord,
   isContractCompleted,
   parseProgress,
   reconcileProgress,
@@ -112,6 +113,34 @@ describe('persistência de progresso', () => {
     expect(completed.completedContracts).toEqual({ 'assembly-line': first.revision });
     expect(isContractCompleted(completed, first)).toBe(true);
     expect(initial.unlockedContracts).toEqual(['assembly-line']);
+  });
+
+  it('guarda o melhor de cada recorde, mesmo em partidas diferentes', () => {
+    const first = getContract('assembly-line');
+    const play = (progress: ReturnType<typeof createDefaultProgress>, stars: number, spent: number) =>
+      completeContract(progress, first.id, first.revision, CONTRACTS, { stars, spent });
+
+    let progress = play(createDefaultProgress(), 1, 7_500);
+    progress = play(progress, 0, 5_000);
+    expect(getContractRecord(progress, first)).toEqual({
+      revision: first.revision,
+      stars: 1,
+      spent: 5_000,
+    });
+    expect(parseProgress(serializeProgress(progress)).records).toEqual(progress.records);
+  });
+
+  it('aceita saves sem recordes e descarta recordes inválidos ou de outra revisão', () => {
+    const first = getContract('assembly-line');
+    expect(parseProgress({ version: 5, completedContracts: {} }).records).toEqual({});
+    const parsed = parseProgress({
+      version: 5,
+      records: {
+        [first.id]: { revision: first.revision + 1, stars: 1, spent: 10 },
+        'quality-curve': { revision: 10, stars: 'x', spent: 10 },
+      },
+    });
+    expect(parsed.records).toEqual({});
   });
 
   it('reconcilia somente IDs e revisões atuais sem preencher lacunas', () => {

@@ -19,7 +19,7 @@ dez fases progressivas e o modo livre fica disponível desde o início.
 - **Ritmo de produção:** cumpra uma cota alta dentro do orçamento.
 - **Corredores industriais:** conduza dois fluxos entre bloqueios.
 - **Inspeção final:** combine fluxos, saltos, paredes, bônus, orçamento e perdas.
-- **Modo Livre:** use saída, esteira, entrada e trampolim sem limite de orçamento.
+- **Modo Livre:** aberto pelo menu principal; use saída, esteira, entrada e trampolim sem limite de orçamento.
 
 O progresso, o volume e o layout do modo livre são salvos no próprio navegador. As fases
 e seus orçamentos podem ser configurados pelo admin no servidor local de desenvolvimento.

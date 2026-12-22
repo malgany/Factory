@@ -14,6 +14,7 @@ import {
 } from './domain/catalog';
 import {
   clearContractCompletion,
+  getContractRecord,
   completeContract,
   reconcileProgress,
   removeContractProgress,
@@ -83,13 +84,18 @@ const eventUnsubscribers = [
       return;
     }
 
-    progress = completeContract(progress, contract.id, contract.revision, contracts);
+    const previousRecord = getContractRecord(progress, contract);
+    progress = completeContract(progress, contract.id, contract.revision, contracts, {
+      stars: snapshot.metrics.collectedStars,
+      spent: snapshot.metrics.spent,
+    });
     const saved = platform.saveProgress(progress);
     ui.updateProgress(progress);
 
     appEvents.emit('game:completion-recorded', {
       contractId: contract.id,
       snapshot,
+      previousRecord,
     });
 
     if (!saved.ok) {

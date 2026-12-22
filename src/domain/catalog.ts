@@ -430,7 +430,7 @@ export function createEmptyContractDraft(
     order: contractOrder(world, stage),
     title: `${stage}-${world}`,
     subtitle: 'Crie um novo desafio.',
-    description: 'Monte o cenário e configure as ferramentas disponíveis.',
+    description: 'Conduza as caixas da saída até a entrada.',
     grid: { columns: GRID_COLUMNS, rows: GRID_ROWS },
     availableMachines: ['tracked-conveyor', 'spring'],
     fixedMachines: [],

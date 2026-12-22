@@ -613,10 +613,12 @@ test('menu inicial navega entre jogar, opções e sair', async ({ page }) => {
   await expect(optionsPanel).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('[data-action="menu-play"]')).toHaveText('Jogar');
   await expect(page.locator('[data-action="menu-options"]')).toHaveText('Opções');
-  await expect(page.locator('[data-action="menu-exit"]')).toHaveText('Sair');
-
-  await page.locator('[data-action="menu-exit"]').click();
-  await expect(homePanel).not.toHaveClass(/is-hidden/);
+  await expect(page.locator('[data-action="menu-sandbox"]')).toHaveText('Modo livre');
+  await expect(homePanel.locator('.main-menu-action')).toHaveText([
+    'Jogar',
+    'Modo livre',
+    'Opções',
+  ]);
 
   const transitionStart = await page.evaluate(() => {
     document.querySelector<HTMLButtonElement>('[data-action="menu-options"]')?.click();
@@ -1126,6 +1128,53 @@ test('demonstração do menu usa física lenta e descarta caixas fora da tela', 
   expect(compactBounds?.y ?? -1).toBeCloseTo(0, 1);
   expect(compactBounds?.x ?? 0).toBeCloseTo(860 - (compactBounds?.width ?? 0), 1);
   expect((compactBounds?.y ?? 0) + (compactBounds?.height ?? 0)).toBeCloseTo(610, 1);
+});
+
+test('guarda estrelas e melhor custo e mostra no resultado e no mapa', async ({ page }) => {
+  await openApp(page);
+  const win = async (cost: number) => {
+    await page.evaluate((conveyors) => {
+      const debug = (window as DebugWindow).__FACTORY_DEBUG__!;
+      debug.startMode('campaign', 'assembly-line');
+      debug.setMachines(
+        Array.from({ length: conveyors }, (_, index) => ({
+          id: `record-${index}`,
+          type: 'tracked-conveyor' as const,
+          gridX: 4.5 + index * 2.25,
+          gridY: 5.25,
+          angle: 5,
+          reversed: false,
+          fixed: false,
+        })),
+      );
+      debug.completeContract();
+    }, cost / 2_500);
+    await expect(page.locator('#result-modal')).toBeVisible();
+  };
+
+  await win(7_500);
+  await expect(page.locator('#result-record')).toHaveText(
+    'Melhor custo: $7,500 · Estrelas: 0 de 1',
+  );
+  await win(5_000);
+  await expect(page.locator('#result-record')).toHaveText(
+    'Novo recorde! Melhor custo: $5,000 · Estrelas: 0 de 1',
+  );
+
+  await page.reload();
+  await page.locator('[data-action="menu-play"]').click();
+  const marker = page.locator('[data-campaign-contract="assembly-line"]');
+  await expect(marker).toHaveClass(/is-complete/);
+  await expect(marker.locator('.campaign-stage-stars > span')).toHaveCount(1);
+  await marker.click();
+  await expect(page.locator('#campaign-stage-record')).toContainText('$5,000');
+});
+
+test('modo livre abre pelo menu principal sem ativar o admin', async ({ page }) => {
+  await openApp(page);
+  await page.locator('[data-action="menu-sandbox"]').click();
+  await expect.poll(async () => (await debugState(page)).mode).toBe('sandbox');
+  await expect(page.locator('#objective-card')).toBeHidden();
 });
 
 test('sandbox permite colocar, girar, inverter e desfazer/refazer', async ({ page }) => {
@@ -2140,7 +2189,7 @@ test('exibe o orçamento e só conclui a meta dentro do limite nominal', async (
   await expect(track).toHaveAttribute('aria-valuetext', '$10,000 gastos de $8,000 de orçamento');
   const costFeedback = page.locator('.cost-feedback').last();
   await expect(costFeedback).toHaveText('$2,500');
-  await expect(costFeedback).toHaveCSS('color', 'rgb(49, 183, 99)');
+  await expect(costFeedback).toHaveCSS('color', 'rgb(31, 138, 72)');
   await expect(page.locator('#conveyor-speed-control')).toHaveCount(0);
 
   await page.evaluate(() => {
@@ -2152,7 +2201,7 @@ test('exibe o orçamento e só conclui a meta dentro do limite nominal', async (
   await expect.poll(async () => (await debugState(page)).resolutionReason).toBe('budget');
   await expect(page.locator('#result-modal')).not.toHaveClass(/is-hidden/);
   await expect(page.locator('.result-card')).toHaveClass(/is-failure/);
-  await expect(page.locator('#result-title')).toHaveCSS('color', 'rgb(202, 79, 72)');
+  await expect(page.locator('#result-title')).toHaveCSS('color', 'rgb(255, 159, 146)');
   await expect(page.locator('.build-palette')).toBeHidden();
   await expect(page.locator('[data-result="delivered"] strong')).toHaveText('8 / 8');
   await expect(page.locator('[data-result="collected-stars"] strong')).toHaveText('0 / 1');
@@ -2181,7 +2230,7 @@ test('exibe o orçamento e só conclui a meta dentro do limite nominal', async (
   await expect(page.locator('.build-palette')).toBeHidden();
   await expect(page.locator('#result-kicker')).toHaveText('FASE 1-1');
   await expect(page.locator('#result-title')).toHaveText('Contrato concluído');
-  await expect(page.locator('#result-title')).toHaveCSS('color', 'rgb(63, 146, 114)');
+  await expect(page.locator('#result-title')).toHaveCSS('color', 'rgb(139, 227, 184)');
   await expect(page.locator('.result-status-badge')).toHaveCount(0);
   await expect(page.locator('[data-result="delivered"] strong')).toHaveText('8 / 8');
   await expect(page.locator('[data-result="collected-stars"] strong')).toHaveText('0 / 1');

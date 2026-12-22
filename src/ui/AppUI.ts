@@ -1,6 +1,7 @@
 import { appEvents } from '../core/events';
 import { getNextContractId } from '../domain/contracts';
-import { updateCampaignLayout } from '../domain/progress';
+import { deliveriesLabel, lossesLabel } from '../domain/objective';
+import { getContractRecord, updateCampaignLayout } from '../domain/progress';
 import factoryBoxTextureUrl from '../assets/factory-box-game.png?url';
 import factoryCampaignEnvironmentUrl from '../assets/factory-campaign-environment.webp?url';
 import {
@@ -17,6 +18,7 @@ import type {
   CampaignWorldDefinition,
   ContractDefinition,
   ContractId,
+  ContractRecord,
   ConveyorSpeed,
   GameSnapshot,
   MachineState,
@@ -570,6 +572,14 @@ export class AppUI {
             </div>
           </header>
 
+          <section id="objective-card" class="objective-card is-hidden" aria-label="Objetivo da fase">
+            <p data-objective-description></p>
+            <div class="objective-rules">
+              <span data-objective-deliveries></span>
+              <span data-objective-losses></span>
+            </div>
+          </section>
+
           <nav class="action-rail" aria-label="Ferramentas de construção">
             <div class="rail-primary-actions" aria-label="Ferramentas da grade">
               <button class="rail-button is-active" data-action="toggle-grid" type="button" aria-pressed="true" aria-label="Desligar grade" title="Grade ligada">
@@ -670,8 +680,8 @@ export class AppUI {
                 <section class="menu-view menu-home-view" data-menu-panel="home" aria-label="Menu principal" aria-hidden="false">
                   <nav class="main-menu-nav" aria-label="Opções principais">
                     <button class="main-menu-action" data-action="menu-play" type="button">Jogar</button>
+                    <button class="main-menu-action" data-action="menu-sandbox" type="button">Modo livre</button>
                     <button class="main-menu-action" data-action="menu-options" type="button">Opções</button>
-                    <button class="main-menu-action" data-action="menu-exit" type="button">Sair</button>
                   </nav>
                 </section>
 
@@ -688,6 +698,7 @@ export class AppUI {
                       <button class="campaign-world-arrow campaign-world-arrow-next" data-action="campaign-world-next" type="button" aria-label="Próximo mundo">${icon('back')}</button>
                     </nav>
                     <section id="campaign-stage-actions" class="campaign-stage-actions is-hidden" aria-live="polite">
+                      <p id="campaign-stage-record" class="campaign-stage-record is-hidden"></p>
                       <button class="main-menu-action campaign-stage-play" data-action="campaign-play" type="button">Jogar</button>
                     </section>
                   </div>
@@ -873,6 +884,7 @@ export class AppUI {
               ${resultMetric('Orçamento', '$0 / Sem limite', 'budget', 'budget')}
               ${resultMetric('Perdas', '0', 'lost', 'losses', true)}
             </div>
+            <p id="result-record" class="result-record is-hidden"></p>
             <nav class="result-actions" aria-label="Ações do contrato">
               <button class="main-menu-action result-menu-action" data-action="result-menu" type="button">
                 <span>Menu</span>
@@ -990,13 +1002,7 @@ export class AppUI {
 
     this.element('[data-start-sandbox]').addEventListener(
       'click',
-      () => {
-        this.hideMenu();
-        appEvents.emit('ui:start-mode', {
-          mode: 'sandbox',
-          machines: structuredClone(this.progress.sandbox.machines),
-        });
-      },
+      () => this.startSandbox(),
       { signal: this.domEvents.signal },
     );
 
@@ -1090,7 +1096,7 @@ export class AppUI {
         if (snapshot.status === 'success' && snapshot.mode === 'campaign') return;
         this.renderResult({ contractId, snapshot });
       }),
-      appEvents.on('game:completion-recorded', ({ contractId, snapshot }) => {
+      appEvents.on('game:completion-recorded', ({ contractId, snapshot, previousRecord }) => {
         const contract = this.contracts.find(({ id }) => id === contractId);
         const nextId = contract ? getNextContractId(contract.id, this.contracts) : undefined;
         const next = nextId
@@ -1105,6 +1111,7 @@ export class AppUI {
           contractId,
           snapshot,
         });
+        if (contract) this.renderResultRecord(contract, snapshot, previousRecord);
       }),
       appEvents.on('game:editor-changed', ({ contract, dirty }) => {
         if (!this.editorContract) return;
@@ -1197,7 +1204,8 @@ export class AppUI {
       case 'options-controls':
         this.setOptionsCategory('controls');
         break;
-      case 'menu-exit':
+      case 'menu-sandbox':
+        this.startSandbox();
         break;
       case 'pause-menu':
         this.openPauseMenu();
@@ -1602,6 +1610,8 @@ export class AppUI {
       const selected = active && unlocked && contract?.id === this.selectedCampaignContractId;
       const completed = Boolean(contract && isContractCompleted(this.progress, contract));
       const label = `${position.stage}-${world.world}`;
+      const record = contract && completed ? getContractRecord(this.progress, contract) : undefined;
+      const totalStars = contract?.collectibles.length ?? 0;
       const ariaLabel = !contract
         ? `Fase ${label}, não cadastrada`
         : unlocked
@@ -1615,12 +1625,14 @@ export class AppUI {
         style="--stage-x:${((position.x / 1672) * 100).toFixed(4)}%;--stage-y:${((position.y / 941) * 100).toFixed(4)}%"
         aria-label="${ariaLabel}"
         aria-pressed="${selected}"
+        ${completed ? `aria-description="Concluída${totalStars ? `, ${record?.stars ?? 0} de ${totalStars} estrelas` : ''}"` : ''}
         ${unlocked ? '' : 'disabled'}>
           <span class="campaign-stage-shadow" aria-hidden="true"></span>
           <span class="campaign-stage-base" aria-hidden="true"></span>
           <span class="campaign-stage-rim" aria-hidden="true"><span class="campaign-stage-disc">
             ${unlocked ? `<strong>${label}</strong>` : icon('lock')}
           </span></span>
+          ${completed ? campaignStageStars(record?.stars ?? 0, totalStars) : ''}
         </button>`;
     }).join('');
 
@@ -1670,6 +1682,13 @@ export class AppUI {
     const contract = this.contracts.find(({ id }) => id === this.selectedCampaignContractId);
     const available = Boolean(contract && this.progress.unlockedContracts.includes(contract.id));
     panel.classList.toggle('is-hidden', !available);
+
+    const record = contract ? getContractRecord(this.progress, contract) : undefined;
+    const recordLabel = this.element('#campaign-stage-record');
+    recordLabel.classList.toggle('is-hidden', !record);
+    if (record && contract) {
+      recordLabel.textContent = recordSummary(record, contract.collectibles.length);
+    }
   }
 
   private startSelectedCampaign(): void {
@@ -1813,6 +1832,7 @@ export class AppUI {
       snapshot.status !== 'build',
     );
     this.renderBudgetMeter(snapshot.economy);
+    this.renderObjective(snapshot);
     const runIcon = this.element('[data-run-icon]');
     const runButton = this.element<HTMLButtonElement>('[data-action="run"]');
     const running = snapshot.status === 'running';
@@ -1871,6 +1891,26 @@ export class AppUI {
       snapshot.selectionClientBounds,
       snapshot.selectionRotationHandleClient,
     );
+  }
+
+  private startSandbox(): void {
+    this.hideMenu();
+    appEvents.emit('ui:start-mode', {
+      mode: 'sandbox',
+      machines: structuredClone(this.progress.sandbox.machines),
+    });
+  }
+
+  private renderObjective(snapshot: GameSnapshot): void {
+    const { goal, metrics, mode } = snapshot;
+    const visible = goal !== undefined && (mode === 'campaign' || mode === 'preview');
+    this.element('#objective-card').classList.toggle('is-hidden', !visible);
+    if (!visible) return;
+
+    const active = snapshot.status !== 'build';
+    this.element('[data-objective-description]').textContent = snapshot.contractDescription;
+    this.element('[data-objective-deliveries]').textContent = deliveriesLabel(goal);
+    this.element('[data-objective-losses]').textContent = lossesLabel(goal, metrics.lost, active);
   }
 
   private renderBudgetMeter(economy: GameSnapshot['economy']): void {
@@ -2295,6 +2335,22 @@ export class AppUI {
     }, DRAG_UI_RESTORE_DELAY_MS);
   }
 
+  private renderResultRecord(
+    contract: ContractDefinition,
+    snapshot: GameSnapshot,
+    previous?: ContractRecord,
+  ): void {
+    const record = getContractRecord(this.progress, contract);
+    if (!record) return;
+    const improved =
+      previous !== undefined &&
+      (snapshot.metrics.collectedStars > previous.stars || snapshot.metrics.spent < previous.spent);
+    const label = this.element('#result-record');
+    label.textContent = `${improved ? 'Novo recorde! ' : ''}${recordSummary(record, contract.collectibles.length)}`;
+    label.classList.toggle('is-new', improved);
+    label.classList.remove('is-hidden');
+  }
+
   private renderAngle(payload: {
     angle: number;
     clientX: number;
@@ -2322,6 +2378,7 @@ export class AppUI {
     const tracksLosses = snapshot.goal?.maxLosses !== undefined;
 
     this.resultContractId = payload.contractId;
+    this.element('#result-record').classList.add('is-hidden');
     const resultCard = this.element('.result-card');
     resultCard.classList.toggle('is-success', success);
     resultCard.classList.toggle('is-failure', !success);
@@ -3082,6 +3139,22 @@ export class AppUI {
     if (!element) throw new Error(`UI element not found: ${selector}`);
     return element;
   }
+}
+
+function recordSummary(record: ContractRecord, totalStars: number): string {
+  const cost = `Melhor custo: ${formatCurrency(record.spent)}`;
+  if (totalStars === 0) return cost;
+  return `${cost} · Estrelas: ${Math.min(record.stars, totalStars)} de ${totalStars}`;
+}
+
+function campaignStageStars(collected: number, total: number): string {
+  const marks = total
+    ? Array.from(
+        { length: total },
+        (_, index) => `<span class="${index < collected ? 'is-collected' : ''}">${icon('star')}</span>`,
+      ).join('')
+    : `<span class="is-check">${icon('check')}</span>`;
+  return `<span class="campaign-stage-stars" aria-hidden="true">${marks}</span>`;
 }
 
 type ResultMetricKind = 'deliveries' | 'stars' | 'budget' | 'losses';
